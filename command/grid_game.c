@@ -3,9 +3,12 @@
 #include <time.h>
 
 #define GRID_SIZE 5
-
+#define BUFFER 100
 // Field the agents will play on
 char grid[GRID_SIZE][GRID_SIZE];
+
+char moves_buffer[BUFFER];
+int mbuf_idx = 0;
 
 // create structs with typedefs for player
 typedef struct agent {
@@ -17,6 +20,9 @@ typedef struct agent {
 
 void init_agents(Agent *, Agent *);
 void print_grid(Agent *, Agent *);
+void fire_command(Agent *, Agent *);
+void clear_screen(void);
+void enemy_action(Agent *, Agent *);
 
 int main(void){
 	// populate grid with 0 chars
@@ -35,9 +41,49 @@ int main(void){
 
 	int user_inp;
 	while ((user_inp = getchar()) != EOF && user_inp != 'q') {
-		if(user_inp == '\n') continue;
-		printf("%c was received\n", user_inp);
+		switch (user_inp) {
+			case 'w':
+				if (player.y_pos > 0){
+					grid[player.y_pos][player.x_pos] = '-';
+					--player.y_pos;
+				}
+				break;
+			case 's':
+				if (player.y_pos < 4) {
+					grid[player.y_pos][player.x_pos] = '-';
+					player.y_pos++ ;
+				}
+				break;
+			case 'a':
+				if (player.x_pos > 0){
+					grid[player.y_pos][player.x_pos] = '-';
+					--player.x_pos;
+				}
+				break;
+			case 'd':
+				if (player.x_pos < 4){
+					grid[player.y_pos][player.x_pos] = '-';
+					player.x_pos++;
+				}
+				break;
+			case 'f':
+				// implement a fire that appears +1 on the x_pos
+				fire_command(&player, &enemy);
+				break;
+			case '\n':
+				continue;
+			default:
+				continue;
+		}
+		clear_screen(); 
+		printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
 		print_grid(&player, &enemy);
+		// Enemy turn
+		enemy_action(&enemy, &player);
+		clear_screen(); 
+		printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
+		print_grid(&player, &enemy);
+
 	}
 	return EXIT_SUCCESS;
 }
@@ -75,8 +121,76 @@ void print_grid(Agent *p, Agent *e) {
 		printf("\n");
 	}
 }
+
+void fire_command(Agent *s, Agent *t){
+	// Do both agents shoot in the same direction? Maybe no
+	if(s->label == 'P'){
+		if(s->x_pos < 4){
+			grid[s->y_pos][s->x_pos + 1] = '*';
+		}
+		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
+			t->hp -= 10;
+		}
+	}
+	if(s->label == 'E'){
+		if(s->x_pos > 0){
+			grid[s->y_pos][s->x_pos - 1] = '*';
+		}
+		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
+			t->hp -= 10;
+		}
+	}
+	// How much do we decrement if they are hit
+}
+
+void enemy_action(Agent *e, Agent *p){
+	int move;
+	move = rand() % 5; // there are 5 different moves that can be made
+	switch (move) {
+		case 0:
+			if (e->y_pos > 0){
+				grid[e->y_pos][e->x_pos] = '-';
+				--e->y_pos;
+			}
+			break;
+		case 1:
+			if (e->y_pos < 4) {
+				grid[e->y_pos][e->x_pos] = '-';
+				e->y_pos++ ;
+			}
+			break;
+		case 2:
+			if (e->x_pos > 0){
+				grid[e->y_pos][e->x_pos] = '-';
+				--e->x_pos;
+			}
+			break;
+		case 3:
+			if (e->x_pos < 4){
+				grid[e->y_pos][e->x_pos] = '-';
+				e->x_pos++;
+			}
+			break;
+		case 4:
+			// implement a fire that appears +1 on the x_pos
+			fire_command(e, p);
+			break;
+		default:
+			break;
+	}
+}
+
+void clear_screen(void){
+	printf("\033[2J\033[1;1H");
+	fflush(stdout);
+}
 // TODO's 
-// * Print grid to cosole
-// * Init player and enemy to randomized points on the grid
-// * Implement move functions, w a s d 
-// * Implement attack function, f
+// * Print grid to cosole DONE
+// * Init player and enemy to randomized points on the grid DONE
+// * Implement move functions, w a s d DONE 
+// * Implement attack function, f DONE
+// * Enemy auotmated movements DONE
+// * Enemy automated attack DONE
+// * Decrement health when hit for any agent DONE
+// * undo command
+// 	a buffer of recorded actions, so an array of chars essentially
