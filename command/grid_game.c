@@ -4,6 +4,7 @@
 
 #define GRID_SIZE 5
 #define BUFFER 100
+#define HIT_DMG 10
 // Field the agents will play on
 char grid[GRID_SIZE][GRID_SIZE];
 
@@ -20,6 +21,7 @@ typedef struct move {
 	int x_cord;
 	int y_cord;
 	int hp_level;
+	int enemy_hp_level;
 	char action;
 } Move;
 
@@ -33,7 +35,7 @@ void fire_command(Agent *, Agent *);
 void clear_screen(void);
 void enemy_action(Agent *, Agent *);
 void store_move(Agent *, char, Agent *);
-void undo_last(Agent *);
+void undo_last(Agent *, Agent *);
 
 int main(void){
 	// populate grid with 0 chars
@@ -52,10 +54,12 @@ int main(void){
 
 	int user_inp;
 	while ((user_inp = getchar()) != EOF && user_inp != 'q') {
+
 		if(user_inp == 'w' || user_inp == 's' || user_inp == 'a' ||
 		user_inp == 'd' || user_inp == 'f'){
-
+			store_move(&player, user_inp, &enemy);
 		}
+
 		switch (user_inp) {
 			case 'w':
 				if (player.y_pos > 0){
@@ -85,16 +89,18 @@ int main(void){
 				// implement a fire that appears +1 on the x_pos
 				fire_command(&player, &enemy);
 				break;
+			case 'u':
+				undo_last(&player, &enemy);
+				print_grid(&player, &enemy);
+				continue;
 			case '\n':
 				continue;
 			default:
 				continue;
 		}
 
-		// Store user move
-		moves_buffer[mbuf_idx++] = user_inp;
-		clear_screen(); 
-		printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
+		//clear_screen(); 
+		//printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
 		print_grid(&player, &enemy);
 		if (player.hp <= 0 || enemy.hp <= 0) {
 			if (player.hp <= 0) {
@@ -109,14 +115,7 @@ int main(void){
 
 		// Enemy turn
 		enemy_action(&enemy, &player);
-		clear_screen(); 
-		// temp move to show list of moves made 
-		for(int k = 0; k < mbuf_idx; k++){
-			printf("%d: %c ", k + 1, moves_buffer[k]);
-		}
-		printf("\n");
-		// end of temp
-		printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
+
 		print_grid(&player, &enemy);
 
 		if (player.hp <= 0 || enemy.hp <= 0) {
@@ -159,6 +158,15 @@ void init_agents(Agent *p, Agent *e){
 }
 
 void print_grid(Agent *p, Agent *e) {
+
+	clear_screen(); 
+	// temp move to show list of moves made 
+	for(int k = 0; k < mbuf_idx; k++){
+		printf("%d: %c ", k + 1, moves_buffer[k].action);
+	}
+	printf("\n");
+	// end of temp
+	printf("P hp: %d E hp: %d\n", p->hp, e->hp);
 	grid[p->y_pos][p->x_pos] = p->label;
 	grid[e->y_pos][e->x_pos] = e->label;
 	for (int i = 0; i < GRID_SIZE; i++) {
@@ -176,7 +184,7 @@ void fire_command(Agent *s, Agent *t){
 			grid[s->y_pos][s->x_pos + 1] = '*';
 		}
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
-			t->hp -= 10;
+			t->hp -= HIT_DMG;
 		}
 	}
 	if(s->label == 'E'){
@@ -184,7 +192,7 @@ void fire_command(Agent *s, Agent *t){
 			grid[s->y_pos][s->x_pos - 1] = '*';
 		}
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
-			t->hp -= 10;
+			t->hp -= HIT_DMG;
 		}
 	}
 	// How much do we decrement if they are hit
@@ -227,41 +235,44 @@ void enemy_action(Agent *e, Agent *p){
 	}
 }
 
-void undo_last(Agent *player){
+void undo_last(Agent *player, Agent *enemy){
 
 	// we need more player info in move_buffer
 	// specifically what player position was at time of move
 	// do we save that before doing the move? Makes sense but we don't want to
 	// save junk moves, like keys that arent used for an action
-	char last_inp = moves_buffer[--mbuf_idx];
-	switch (last_inp) {
+	Move last_inp = moves_buffer[--mbuf_idx];
+	switch (last_inp.action) {
 		case 'w':
-			if (player->y_pos > 0){
+			// undo move up (y_cord - 1) so y_pos += 1
+			if (last_inp.y_cord > 0){
+				grid[player->y_pos][player->x_pos] = '-';
+				player->y_pos++;
+			}
+			break;
+		case 's':
+			if (last_inp.y_cord < 4) {
 				grid[player->y_pos][player->x_pos] = '-';
 				--player->y_pos;
 			}
 			break;
-		case 's':
-			if (player->y_pos < 4) {
-				grid[player->y_pos][player->x_pos] = '-';
-				player->y_pos++ ;
-			}
-			break;
 		case 'a':
-			if (player->x_pos > 0){
-				grid[player->y_pos][player->x_pos] = '-';
-				--player->x_pos;
-			}
-			break;
-		case 'd':
-			if (player->x_pos < 4){
+			if (last_inp.x_cord > 0){
 				grid[player->y_pos][player->x_pos] = '-';
 				player->x_pos++;
 			}
 			break;
+		case 'd':
+			if (last_inp.x_cord < 4){
+				grid[player->y_pos][player->x_pos] = '-';
+				--player->x_pos;
+			}
+			break;
 		case 'f':
 			// implement a fire that appears +1 on the x_pos 
-			//fire_command(&player, &enemy); // not sure what to do about enemy
+			if(enemy->hp < last_inp.enemy_hp_level){
+				enemy->hp += HIT_DMG; 
+			}
 			break;
 		default:
 			return;
@@ -269,7 +280,8 @@ void undo_last(Agent *player){
 }
 
 void store_move(Agent *p, char m, Agent *e){
-
+	
+	moves_buffer[mbuf_idx++] = (Move){.x_cord = p->x_pos, .y_cord = p->y_pos, .hp_level = p->hp, .enemy_hp_level = e->hp, .action = m};
 }
 
 void clear_screen(void){
