@@ -298,5 +298,5 @@ void clear_screen(void){
 // * Enemy automated attack DONE
 // * Decrement health when hit for any agent DONE
 // * undo command
-// 	a buffer of recorded actions, so an array of chars essentially
+// 	a buffer of recorded actions, so an array of chars essentially DONE
 // * Define winner and end game DONE
