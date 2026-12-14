@@ -51,13 +51,6 @@ void move_left(Agent *);
 void move_right(Agent *);
 
 int main(void){
-	// populate grid with 0 chars
-	for(int i = 0; i < GRID_SIZE; i++){
-		for(int j = 0; j < GRID_SIZE; j++){
-			grid[i][j] = '-';
-		}
-	}
-
 	// create Agents
 	Agent player;
 	Agent enemy;
@@ -71,49 +64,15 @@ int main(void){
 		if(user_inp == 'w' || user_inp == 's' || user_inp == 'a' ||
 		user_inp == 'd' || user_inp == 'f'){
 			store_move(&player, user_inp, &enemy);
+			Command cmd = handle_input(user_inp, &player, &enemy);
+			if(cmd.action != NULL){
+				cmd.action(&player);
+			}
+		}
+		else{
+			continue;
 		}
 
-		switch (user_inp) {
-			case 'w':
-				if (player.y_pos > 0){
-					grid[player.y_pos][player.x_pos] = '-';
-					--player.y_pos;
-				}
-				break;
-			case 's':
-				if (player.y_pos < 4) {
-					grid[player.y_pos][player.x_pos] = '-';
-					player.y_pos++ ;
-				}
-				break;
-			case 'a':
-				if (player.x_pos > 0){
-					grid[player.y_pos][player.x_pos] = '-';
-					--player.x_pos;
-				}
-				break;
-			case 'd':
-				if (player.x_pos < 4){
-					grid[player.y_pos][player.x_pos] = '-';
-					player.x_pos++;
-				}
-				break;
-			case 'f':
-				// implement a fire that appears +1 on the x_pos
-				fire_command(&player, &enemy);
-				break;
-			case 'u':
-				undo_last(&player, &enemy);
-				print_grid(&player, &enemy);
-				continue;
-			case '\n':
-				continue;
-			default:
-				continue;
-		}
-
-		//clear_screen(); 
-		//printf("P hp: %d E hp: %d\n", player.hp, enemy.hp);
 		print_grid(&player, &enemy);
 		if (player.hp <= 0 || enemy.hp <= 0) {
 			if (player.hp <= 0) {
@@ -180,11 +139,17 @@ void print_grid(Agent *p, Agent *e) {
 	printf("\n");
 	// end of temp
 	printf("P hp: %d E hp: %d\n", p->hp, e->hp);
-	grid[p->y_pos][p->x_pos] = p->label;
-	grid[e->y_pos][e->x_pos] = e->label;
 	for (int i = 0; i < GRID_SIZE; i++) {
 		for (int j = 0; j < GRID_SIZE; j++) {
-			printf("%c", grid[i][j]);
+			if(i == p->y_pos && j == p->x_pos){
+				printf("%c", p->label);
+			}
+			else if(i == e->y_pos && j == e->x_pos){
+				printf("%c", e->label);
+			}
+			else{
+				printf("-");
+			}
 		}
 		printf("\n");
 	}
@@ -193,17 +158,11 @@ void print_grid(Agent *p, Agent *e) {
 void fire_command(Agent *s, Agent *t){
 	// Do both agents shoot in the same direction? Maybe no
 	if(s->label == 'P'){
-		if(s->x_pos < 4){
-			grid[s->y_pos][s->x_pos + 1] = '*';
-		}
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
 			t->hp -= HIT_DMG;
 		}
 	}
 	if(s->label == 'E'){
-		if(s->x_pos > 0){
-			grid[s->y_pos][s->x_pos - 1] = '*';
-		}
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
 			t->hp -= HIT_DMG;
 		}
@@ -217,25 +176,21 @@ void enemy_action(Agent *e, Agent *p){
 	switch (move) {
 		case 0:
 			if (e->y_pos > 0){
-				grid[e->y_pos][e->x_pos] = '-';
 				--e->y_pos;
 			}
 			break;
 		case 1:
 			if (e->y_pos < 4) {
-				grid[e->y_pos][e->x_pos] = '-';
 				e->y_pos++ ;
 			}
 			break;
 		case 2:
 			if (e->x_pos > 0){
-				grid[e->y_pos][e->x_pos] = '-';
 				--e->x_pos;
 			}
 			break;
 		case 3:
 			if (e->x_pos < 4){
-				grid[e->y_pos][e->x_pos] = '-';
 				e->x_pos++;
 			}
 			break;
@@ -259,25 +214,21 @@ void undo_last(Agent *player, Agent *enemy){
 		case 'w':
 			// undo move up (y_cord - 1) so y_pos += 1
 			if (last_inp.y_cord > 0){
-				grid[player->y_pos][player->x_pos] = '-';
 				player->y_pos++;
 			}
 			break;
 		case 's':
 			if (last_inp.y_cord < 4) {
-				grid[player->y_pos][player->x_pos] = '-';
 				--player->y_pos;
 			}
 			break;
 		case 'a':
 			if (last_inp.x_cord > 0){
-				grid[player->y_pos][player->x_pos] = '-';
 				player->x_pos++;
 			}
 			break;
 		case 'd':
 			if (last_inp.x_cord < 4){
-				grid[player->y_pos][player->x_pos] = '-';
 				--player->x_pos;
 			}
 			break;
@@ -334,6 +285,9 @@ Command handle_input(char move, Agent *player, Agent *enemy){
 			return (Command){.action = move_left};
 		case 'd':
 			return (Command){.action = move_right};
+		case 'f':
+			printf("pew pew!\n");
+			
 		default:
 			return (Command){.action = NULL};
 		
