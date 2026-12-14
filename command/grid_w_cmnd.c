@@ -22,7 +22,8 @@ struct Command {
 	void (*undo)(Command *self);
 
 	Agent *shooter;
-	int dx, dy;
+	int dx;
+	int dy;
 	Agent *target;
 	int target_damage;
 };
@@ -39,27 +40,28 @@ void init_agents(Agent *, Agent *);
 void print_grid(Agent *, Agent *);
 void clear_screen(void);
 
-void fire_command(Agent *, Agent *);
+void fire_command(Command *);
+void undo_fire_command(Command *);
 void store_move(Agent *, char, Agent *);
 void undo_last(Agent *, Agent *);
 Command handle_input(char, Agent *, Agent *);
 Command enemy_action(Agent *, Agent *);
+int check_winner(Agent *, Agent *);
 
 // Make Command functions
 Command make_move_command(char, Agent *);
-Command make_fire_command(char, Agent *, Agent *);
+Command make_fire_command(Agent *, Agent *);
 
-// Agent movement commands TO BE DELETED
-void move_up(Agent *);
-void move_down(Agent *);
-void move_left(Agent *);
-void move_right(Agent *);
-// End TO BE DELETED
 void make_move(Command *);
 void undo_move(Command *);
 
 
 int main(void){
+	// FOR DEBUGGING
+	int debug = 1;
+	// while (debug) {
+	//
+	// }
 	// create Agents
 	Agent player;
 	Agent enemy;
@@ -72,7 +74,7 @@ int main(void){
 	while ((user_inp = getchar()) != EOF && user_inp != 'q') {
 
 		cmd = handle_input(user_inp, &player, &enemy);
-		if(cmd.execute){
+		if(cmd.execute != NULL){
 			cmd.execute(&cmd);
 		}
 		else{
@@ -80,33 +82,22 @@ int main(void){
 		}
 
 		print_grid(&player, &enemy);
-		if (player.hp <= 0 || enemy.hp <= 0) {
-			if (player.hp <= 0) {
-				printf("Enemy Wins\n");
-				break;
-			}
-			else{
-				printf("You Win!\n");
-				break;
-			}
+		if (check_winner(&player, &enemy)) {
+			break;
 		}
 
 		// Enemy turn
 		cmd = enemy_action(&enemy, &player);
-		if (cmd.execute) {
+		if (cmd.execute != NULL) {
 			cmd.execute(&cmd);
+		}
+		else {
+			continue;
 		}
 		print_grid(&player, &enemy);
 
-		if (player.hp <= 0 || enemy.hp <= 0) {
-			if (player.hp <= 0) {
-				printf("Enemy Wins\n");
-				break;
-			}
-			else{
-				printf("You Win!\n");
-				break;
-			}
+		if (check_winner(&player, &enemy)) {
+			break;
 		}
 
 	}
@@ -158,39 +149,52 @@ void print_grid(Agent *p, Agent *e) {
 	}
 }
 
-void fire_command(Agent *s, Agent *t){
-	// Do both agents shoot in the same direction? Maybe no
-	if(s->label == 'P'){
-		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
-			t->hp -= HIT_DMG;
-		}
-	}
-	if(s->label == 'E'){
-		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
-			t->hp -= HIT_DMG;
-		}
-	}
-	// How much do we decrement if they are hit
+void fire_command(Command *self){
+	// if(s->label == 'P'){
+	// 	if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
+	// 		t->hp -= HIT_DMG;
+	// 	}
+	// }
+	// if(s->label == 'E'){
+	// 	if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
+	// 		t->hp -= HIT_DMG;
+	// 	}
+	// }
+	// // How much do we decrement if they are hit
+	self->target->hp -= self->target_damage;	
+}
+
+void undo_fire_command(Command *self){
+	self->target->hp += self->target_damage;
 }
 
 Command enemy_action(Agent *e, Agent *p){
+
+	Command out_cmd = {0};
 	int move;
 	move = rand() % 5; // there are 5 different moves that can be made
 	switch (move) {
 		case 0:
-			return make_move_command('w', e);
+			out_cmd = make_move_command('w', e);
+			break;
 		case 1:
-			return make_move_command('s', e);
+			out_cmd = make_move_command('s', e);
+			break;
 		case 2:
-			return make_move_command('a', e);
+			out_cmd = make_move_command('a', e);
+			break;
 		case 3:
-			return make_move_command('d', e);
+			out_cmd = make_move_command('d', e);
+			break;
 		case 4:
-			printf("pew pew!\n");
+			out_cmd = make_fire_command(e, p);
 			break;
 		default:
+			//out_cmd = make_move_command('z', e);
+			out_cmd.execute = NULL;
 			break;
 	}
+	return out_cmd;
 }
 
 // void undo_last(Agent *player, Agent *enemy){
@@ -243,8 +247,38 @@ void undo_move(Command *self){
 	self->shooter->y_pos -= self->dy;
 }
 
+Command make_fire_command(Agent *s, Agent *t){
+	Command out_cmd = {0};
+
+	out_cmd.shooter = s;
+	out_cmd.target = t;
+	out_cmd.target_damage = 0;
+	out_cmd.execute = fire_command;
+	out_cmd.undo = undo_fire_command;
+
+	if(s->label == 'P'){
+		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
+			//t->hp -= HIT_DMG;
+			out_cmd.target_damage = HIT_DMG;
+		}
+	}
+	if(s->label == 'E'){
+		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
+			//t->hp -= HIT_DMG;
+			out_cmd.target_damage = HIT_DMG;
+			
+		}
+	}
+	return out_cmd;
+	
+}
+
 Command make_move_command(char move, Agent *a){
 	Command out_cmd = {0};
+
+	out_cmd.shooter = a;
+	out_cmd.execute = make_move;
+	out_cmd.undo = undo_move;
 
 	switch (move) {
 		case 'w':
@@ -286,11 +320,9 @@ Command make_move_command(char move, Agent *a){
 		default:
 			out_cmd.dx = 0;
 			out_cmd.dy = 0;
+			out_cmd.execute = NULL;
 			break;
 	}
-	out_cmd.shooter = a;
-	out_cmd.execute = make_move;
-	out_cmd.undo = undo_move;
 	return out_cmd;
 }
 
@@ -300,20 +332,39 @@ void clear_screen(void){
 }
 
 Command handle_input(char move, Agent *player, Agent *enemy){
+	Command out_cmd = {0};
+
 	switch (move) {
 		case 'w':
 		case 's':
 		case 'a':
 		case 'd':
-			return make_move_command(move, player);
+			out_cmd = make_move_command(move, player);
+			break;
 		case 'f':
-			printf("pew pew!\n");
-
+			out_cmd = make_fire_command(player, enemy);
+			break;
 		default:
-
+			out_cmd.execute = NULL;
+			break;
 	}
+
+	return out_cmd;
 }
 
+int check_winner(Agent *p, Agent *e){
+	if(p->hp <= 0 || e->hp <= 0){
+		if(p->hp <= 0){
+			printf("Enemy Wins!\n");
+			return 1;
+		}
+		else{
+			printf("Player Wins!\n");
+			return 1;
+		}
+	}
+	return 0;
+}
 // TODO's 
 // Define a struct for holding commands
 // * It will have 2 function pointers that return void and take a Command struct pointer as an arguement
