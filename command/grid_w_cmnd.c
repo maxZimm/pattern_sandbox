@@ -28,7 +28,12 @@ struct Command {
 	int target_damage;
 };
 
-
+typedef struct Misses {
+	int px;
+	int py;
+	int ex;
+	int ey;
+} Misses;
 Command moves_buffer[BUFFER];
 int mbuf_idx = 0;
 
@@ -55,10 +60,11 @@ Command make_fire_command(Agent *, Agent *);
 void make_move(Command *);
 void undo_move(Command *);
 
+Misses misses_state = {.px = -1, .py = -1, .ex = -1, .ey = -1};
 
 int main(void){
 	// FOR DEBUGGING
-	int debug = 1;
+	// int debug = 1;
 	// while (debug) {
 	//
 	// }
@@ -74,8 +80,14 @@ int main(void){
 	while ((user_inp = getchar()) != EOF && user_inp != 'q') {
 
 		cmd = handle_input(user_inp, &player, &enemy);
-		if(cmd.execute != NULL){
-			cmd.execute(&cmd);
+		if(cmd.execute != NULL && cmd.undo != NULL){
+			if(user_inp == 'u'){
+				cmd.undo(&cmd);
+			}
+			else {
+				moves_buffer[mbuf_idx++] = cmd;
+				cmd.execute(&cmd);
+			}
 		}
 		else{
 			continue;
@@ -99,7 +111,7 @@ int main(void){
 		if (check_winner(&player, &enemy)) {
 			break;
 		}
-
+		misses_state = (Misses){.ex = -1, .ey = -1, .py = -1, .px = -1};
 	}
 		
 	return EXIT_SUCCESS;
@@ -141,6 +153,12 @@ void print_grid(Agent *p, Agent *e) {
 			else if(i == e->y_pos && j == e->x_pos){
 				printf("%c", e->label);
 			}
+			else if (misses_state.py == i && misses_state.px == j) {
+				printf("*");
+			}
+			else if (misses_state.ey == i && misses_state.ey == j) {
+				printf("*");
+			}
 			else{
 				printf("-");
 			}
@@ -150,17 +168,6 @@ void print_grid(Agent *p, Agent *e) {
 }
 
 void fire_command(Command *self){
-	// if(s->label == 'P'){
-	// 	if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
-	// 		t->hp -= HIT_DMG;
-	// 	}
-	// }
-	// if(s->label == 'E'){
-	// 	if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
-	// 		t->hp -= HIT_DMG;
-	// 	}
-	// }
-	// // How much do we decrement if they are hit
 	self->target->hp -= self->target_damage;	
 }
 
@@ -197,46 +204,6 @@ Command enemy_action(Agent *e, Agent *p){
 	return out_cmd;
 }
 
-// void undo_last(Agent *player, Agent *enemy){
-//
-// 	// we need more player info in move_buffer
-// 	// specifically what player position was at time of move
-// 	// do we save that before doing the move? Makes sense but we don't want to
-// 	// save junk moves, like keys that arent used for an action
-// 	Move last_inp = moves_buffer[--mbuf_idx];
-// 	switch (last_inp.action) {
-// 		case 'w':
-// 			// undo move up (y_cord - 1) so y_pos += 1
-// 			if (last_inp.y_cord > 0){
-// 				player->y_pos++;
-// 			}
-// 			break;
-// 		case 's':
-// 			if (last_inp.y_cord < 4) {
-// 				--player->y_pos;
-// 			}
-// 			break;
-// 		case 'a':
-// 			if (last_inp.x_cord > 0){
-// 				player->x_pos++;
-// 			}
-// 			break;
-// 		case 'd':
-// 			if (last_inp.x_cord < 4){
-// 				--player->x_pos;
-// 			}
-// 			break;
-// 		case 'f':
-// 			// implement a fire that appears +1 on the x_pos 
-// 			if(enemy->hp < last_inp.enemy_hp_level){
-// 				enemy->hp += HIT_DMG; 
-// 			}
-// 			break;
-// 		default:
-// 			return;
-// 	}
-// }
-//
 void make_move(Command *self){
 	self->shooter->x_pos += self->dx;
 	self->shooter->y_pos += self->dy;
@@ -258,15 +225,20 @@ Command make_fire_command(Agent *s, Agent *t){
 
 	if(s->label == 'P'){
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos + 1){
-			//t->hp -= HIT_DMG;
 			out_cmd.target_damage = HIT_DMG;
+		}
+		else if (s->x_pos + 1 < GRID_SIZE) {
+			misses_state.px = s->x_pos + 1;
+			misses_state.py = s->y_pos;
 		}
 	}
 	if(s->label == 'E'){
 		if(t->y_pos == s->y_pos && t->x_pos == s->x_pos - 1){
-			//t->hp -= HIT_DMG;
 			out_cmd.target_damage = HIT_DMG;
-			
+		}
+		else if ((s->x_pos - 1) > -1) {
+			misses_state.ex = s->x_pos - 1;
+			misses_state.ey = s->y_pos;
 		}
 	}
 	return out_cmd;
@@ -344,6 +316,15 @@ Command handle_input(char move, Agent *player, Agent *enemy){
 		case 'f':
 			out_cmd = make_fire_command(player, enemy);
 			break;
+		case 'u':
+			if(mbuf_idx > 0){
+				out_cmd = moves_buffer[--mbuf_idx];
+				break;
+			}
+			else {
+				out_cmd.undo = NULL;
+				break;
+			}
 		default:
 			out_cmd.execute = NULL;
 			break;
@@ -365,6 +346,7 @@ int check_winner(Agent *p, Agent *e){
 	}
 	return 0;
 }
+
 // TODO's 
 // Define a struct for holding commands
 // * It will have 2 function pointers that return void and take a Command struct pointer as an arguement
@@ -374,3 +356,4 @@ int check_winner(Agent *p, Agent *e){
 // Define a fire_command, takes a Command struct pointer as a arguement and uses the Agent shooter and target fields to determine if shooter dealt damage
 // Define a make_move_command-> returns a Command struct 
 // Define a make_fire_command-> returns a Command struct
+// How to handle shots that didn't hit
