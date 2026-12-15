@@ -26,6 +26,8 @@ struct Command {
 	int dy;
 	Agent *target;
 	int target_damage;
+	int miss_x;
+	int miss_y;
 };
 
 typedef struct Misses {
@@ -47,8 +49,6 @@ void clear_screen(void);
 
 void fire_command(Command *);
 void undo_fire_command(Command *);
-void store_move(Agent *, char, Agent *);
-void undo_last(Agent *, Agent *);
 Command handle_input(char, Agent *, Agent *);
 Command enemy_action(Agent *, Agent *);
 int check_winner(Agent *, Agent *);
@@ -79,15 +79,29 @@ int main(void){
 	Command cmd;
 	while ((user_inp = getchar()) != EOF && user_inp != 'q') {
 
-		cmd = handle_input(user_inp, &player, &enemy);
-		if(cmd.execute != NULL && cmd.undo != NULL){
-			if(user_inp == 'u'){
+		if(user_inp == '\n'){
+			continue;
+		}
+		if(user_inp == 'u'){
+			if(mbuf_idx > 1){
+				Command enem_mv = moves_buffer[--mbuf_idx];
+				enem_mv.undo(&enem_mv);
+				cmd = moves_buffer[--mbuf_idx];
 				cmd.undo(&cmd);
 			}
-			else {
-				moves_buffer[mbuf_idx++] = cmd;
-				cmd.execute(&cmd);
+			else if(mbuf_idx > 0){
+				cmd = moves_buffer[--mbuf_idx];
+				cmd.undo(&cmd);
 			}
+			print_grid(&player, &enemy);
+			continue;
+		}
+
+		cmd = handle_input(user_inp, &player, &enemy);
+		if(cmd.execute != NULL){
+			cmd.execute(&cmd);
+			// unprotected against buffer range at maximum
+			moves_buffer[mbuf_idx++] = cmd;
 		}
 		else{
 			continue;
@@ -102,6 +116,7 @@ int main(void){
 		cmd = enemy_action(&enemy, &player);
 		if (cmd.execute != NULL) {
 			cmd.execute(&cmd);
+			moves_buffer[mbuf_idx++] = cmd;
 		}
 		else {
 			continue;
@@ -156,7 +171,7 @@ void print_grid(Agent *p, Agent *e) {
 			else if (misses_state.py == i && misses_state.px == j) {
 				printf("*");
 			}
-			else if (misses_state.ey == i && misses_state.ey == j) {
+			else if (misses_state.ey == i && misses_state.ex == j) {
 				printf("*");
 			}
 			else{
@@ -169,6 +184,15 @@ void print_grid(Agent *p, Agent *e) {
 
 void fire_command(Command *self){
 	self->target->hp -= self->target_damage;	
+
+	if(self->shooter->label == 'E'){
+		misses_state.ex = self->miss_x;
+		misses_state.ey = self->miss_y;
+	}
+	else {
+		misses_state.px = self->miss_x;
+		misses_state.py = self->miss_y;
+	}
 }
 
 void undo_fire_command(Command *self){
@@ -220,6 +244,8 @@ Command make_fire_command(Agent *s, Agent *t){
 	out_cmd.shooter = s;
 	out_cmd.target = t;
 	out_cmd.target_damage = 0;
+	out_cmd.miss_x = -1;
+	out_cmd.miss_y = -1;
 	out_cmd.execute = fire_command;
 	out_cmd.undo = undo_fire_command;
 
@@ -228,8 +254,8 @@ Command make_fire_command(Agent *s, Agent *t){
 			out_cmd.target_damage = HIT_DMG;
 		}
 		else if (s->x_pos + 1 < GRID_SIZE) {
-			misses_state.px = s->x_pos + 1;
-			misses_state.py = s->y_pos;
+			out_cmd.miss_x = s->x_pos + 1;
+			out_cmd.miss_y = s->y_pos;
 		}
 	}
 	if(s->label == 'E'){
@@ -237,8 +263,8 @@ Command make_fire_command(Agent *s, Agent *t){
 			out_cmd.target_damage = HIT_DMG;
 		}
 		else if ((s->x_pos - 1) > -1) {
-			misses_state.ex = s->x_pos - 1;
-			misses_state.ey = s->y_pos;
+			out_cmd.miss_x = s->x_pos - 1;
+			out_cmd.miss_y = s->y_pos;
 		}
 	}
 	return out_cmd;
@@ -316,15 +342,6 @@ Command handle_input(char move, Agent *player, Agent *enemy){
 		case 'f':
 			out_cmd = make_fire_command(player, enemy);
 			break;
-		case 'u':
-			if(mbuf_idx > 0){
-				out_cmd = moves_buffer[--mbuf_idx];
-				break;
-			}
-			else {
-				out_cmd.undo = NULL;
-				break;
-			}
 		default:
 			out_cmd.execute = NULL;
 			break;
