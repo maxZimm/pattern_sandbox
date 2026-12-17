@@ -158,7 +158,7 @@ void init_agents(Agent *p, Agent *e){
 void print_grid(Agent *p, Agent *e) {
 
 	clear_screen(); 
-	printf("Px: %d Py: %d Ex: %d Ey: %d\n", p->x_pos, p->y_pos, e->x_pos, e->y_pos);
+	printf("Px: %d Py: %d Ex: %d Ey: %d\nMoves: %d\n", p->x_pos, p->y_pos, e->x_pos, e->y_pos, mbuf_idx);
 	printf("P hp: %d E hp: %d\n", p->hp, e->hp);
 	for (int i = 0; i < GRID_SIZE; i++) {
 		for (int j = 0; j < GRID_SIZE; j++) {
