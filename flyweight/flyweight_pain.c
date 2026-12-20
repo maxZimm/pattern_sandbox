@@ -1,6 +1,9 @@
+#include <stdio.h>
 #include <stdlib.h>
 
 #define WORLD_SIZE 1000
+#define WINDOW_DIM 20
+#define WINDOW_R WINDOW_DIM / 2
 
 typedef struct {
 	int x, y;
@@ -28,13 +31,16 @@ const Tile WATER_TILE = {.x=0, .y=0, .name="water", .glyph='W', .color_code="\e[
 
 
 void populate_world(Tile *);
-void print_window(int, int);
+void stamp_blob(Tile *, int, int, int, Tile);
+void print_window(int, int, Tile *);
 
 int main(void){
 
+	srand(42);
 	Tile *world = malloc(sizeof(Tile) * WORLD_SIZE * WORLD_SIZE);
 
 	populate_world(world);
+	print_window(100, 240, world);
 
 	return EXIT_SUCCESS;
 }
@@ -45,22 +51,77 @@ void populate_world(Tile *world){
 	for(int i = 0; i < lim; i++){
 		int x = i % WORLD_SIZE;
 		int y = i / WORLD_SIZE; 
-		if(rand() == 0){
-			world[i] = DIRT_TILE;
-			world[i].x = x;
-			world[i].y = y;
+		world[i] = GRASS_TILE;
+		world[i].x = x;
+		world[i].y = y;
+	}
+
+	// Stamp blobs around
+	int num_blobs = 15000;
+	for(int i = 0; i < num_blobs; i++){
+		int cx = rand()	% WORLD_SIZE;
+		int cy = rand() % WORLD_SIZE;
+		int r = 2 + (rand() % 8); 
+
+		int roll = rand() % 10; 
+		if(roll < 4){
+			stamp_blob(world, cx, cy, r, DIRT_TILE);
+		}
+		else if (roll < 7) {
+			stamp_blob(world, cx, cy, r, WATER_TILE);
 		}
 		else {
-			world[i] = GRASS_TILE;
-			world[i].x = x;
-			world[i].y = y;
+			stamp_blob(world, cx, cy, r, FLOWER_TILE);
 		}
 	}
 }
 
-void print_windwo(int x, int y){
+void print_window(int x, int y, Tile *world){
 	// print a 20 x 20 grid of tiles from world
+	int i, w_width, w_height;
+
+	i = y * WORLD_SIZE + (x);
+
+	Tile print_tile;
+
+	if(y > WINDOW_R && x > WINDOW_R){
+		for(int j = (y - WINDOW_R); j < (y + WINDOW_R); j++){
+			for (int k = (x - WINDOW_R); k < (x + WINDOW_R); k++) {
+				int out = j * WORLD_SIZE + k;
+				print_tile = world[out];
+				printf("%s%c", print_tile.color_code, print_tile.glyph);
+						
+			}
+			printf("\e[0m\n");
+
+		}
+		printf("\e[0m\n");
+	}
+	else {
+		printf("Need to figure out how to handle offsets\n");
+	}
 	
+	
+}
+
+void stamp_blob(Tile *world, int cx, int cy, int radius, Tile tile){
+	int r2 = radius * radius;
+
+	for(int dy = -radius; dy <= radius; dy++){
+		for(int dx = -radius; dx <= radius; dx++){
+			int x = cx + dx;
+			int y = cy + dy;
+
+			//Skip boundaries
+			if(x < 0 || x >= WORLD_SIZE || y < 0 || y >= WORLD_SIZE) continue;
+			if(dx * dx + dy * dy > r2 - (rand() % (radius + 1))) continue;
+
+			int idx = y * WORLD_SIZE + x;
+			world[idx] = tile;
+			world[idx].x = x;
+			world[idx].y = y;
+		}
+	}
 }
 // Todo
 // Struct for a terrain tile
