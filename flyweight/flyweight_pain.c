@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 #define WORLD_SIZE 1000
 #define WINDOW_DIM 20
@@ -17,6 +18,24 @@ typedef struct {
 	char description[128];
 } Tile;
 
+typedef struct Agent {
+	int x_pos;
+	int y_pos;
+	char glyph;
+} Agent;
+
+typedef struct Command Command;
+
+struct Command {
+	void (*execute)(Command *self);
+	void (*undo)(Command *self);
+
+	Agent *agent;
+	int dx;
+	int dy;
+};
+
+
 const Tile GRASS_TILE = {.x=0, .y=0, .name="grass", .glyph='G', .color_code="\e[1;92m", .movement_cost=1,
 	.is_passable=1, .foliage_density=0.5, .description="short green spiky stuff"};
 
@@ -33,6 +52,10 @@ const Tile WATER_TILE = {.x=0, .y=0, .name="water", .glyph='W', .color_code="\e[
 void populate_world(Tile *);
 void stamp_blob(Tile *, int, int, int, Tile);
 void print_window(int, int, Tile *);
+void init_agent(Agent *);
+Command handle_input(char, Agent *);
+Command make_move_command(char, Agent *);
+void make_move(Command *);
 
 int main(void){
 
@@ -123,6 +146,72 @@ void stamp_blob(Tile *world, int cx, int cy, int radius, Tile tile){
 		}
 	}
 }
+
+void init_agent(Agent *a){
+	int x, y;
+	x = rand() % WORLD_SIZE;
+	y = rand() % WORLD_SIZE;
+	a->x_pos = x;
+	a->y_pos = y;
+	a->glyph = 'X';
+}
+
+Command handle_input(char move, Agent *a){
+	Command out_cmd = {0};
+
+	switch (move) {
+		case 'w':
+		case 's':
+		case 'a':
+		case 'd':
+			out_cmd = make_move_command(move, a);
+			break;
+		default:
+			out_cmd.execute = NULL;
+
+	}
+	return out_cmd;
+}
+
+Command make_move_command(char move, Agent *a){
+	Command out_cmd = {0};
+
+	out_cmd.agent = a;
+	out_cmd.execute = make_move;
+
+	switch (move) {
+		case 'w':
+			if(a->y_pos > 0){
+				out_cmd.dy = -1;
+			}
+			break;
+		case 's':
+			if(a->y_pos < WORLD_SIZE){
+				out_cmd.dy = 1;
+			}
+			break;
+		case 'a':
+			if(a->x_pos > 0){
+				out_cmd.dx = -1;
+			}
+			break;
+		case 'd':
+			if(a->x_pos < WORLD_SIZE){
+				out_cmd.dx = 1;
+			}
+			break;
+		default:
+			out_cmd.execute = NULL;
+	}
+
+	return out_cmd;
+}
+
+void make_move(Command *cmd){
+	cmd->agent->x_pos += cmd->dx;
+	cmd->agent->y_pos += cmd->dy;
+}
+
 // Todo
 // Struct for a terrain tile
 // * needs fields: name, glyph, colorcode, description, x, y, 
