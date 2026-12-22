@@ -64,7 +64,9 @@ int main(void){
 
 	populate_world(world);
 	print_window(100, 240, world);
-
+	float memusage = (sizeof(Tile) * WORLD_SIZE * WORLD_SIZE / (1024.0 * 1024.0));
+	printf("Mem used: %.2f MB\n", memusage);
+	free(world);
 	return EXIT_SUCCESS;
 }
 
