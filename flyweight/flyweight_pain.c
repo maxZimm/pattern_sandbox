@@ -51,11 +51,12 @@ const Tile WATER_TILE = {.x=0, .y=0, .name="water", .glyph='W', .color_code="\e[
 
 void populate_world(Tile *);
 void stamp_blob(Tile *, int, int, int, Tile);
-void print_window(int, int, Tile *);
+void print_window(int, int, Tile *, Agent *);
 void init_agent(Agent *);
 Command handle_input(char, Agent *);
 Command make_move_command(char, Agent *);
 void make_move(Command *);
+void clear_screen(void);
 
 int main(void){
 
@@ -63,7 +64,21 @@ int main(void){
 	Tile *world = malloc(sizeof(Tile) * WORLD_SIZE * WORLD_SIZE);
 
 	populate_world(world);
-	print_window(100, 240, world);
+	Agent player;
+	init_agent(&player);
+
+	char user_input;
+	Command cmd;
+
+	while ((user_input = getchar()) != EOF && user_input != 'q') {
+		
+		cmd = handle_input(user_input, &player);
+		if(cmd.execute != NULL){
+			cmd.execute(&cmd);
+		}
+		print_window(player.x_pos, player.y_pos, world, &player);
+	}
+
 	float memusage = (sizeof(Tile) * WORLD_SIZE * WORLD_SIZE / (1024.0 * 1024.0));
 	printf("Mem used: %.2f MB\n", memusage);
 	free(world);
@@ -101,20 +116,27 @@ void populate_world(Tile *world){
 	}
 }
 
-void print_window(int x, int y, Tile *world){
+void print_window(int x, int y, Tile *world, Agent *player){
 	// print a 20 x 20 grid of tiles from world
-	int i, w_width, w_height;
+	int i;
 
 	i = y * WORLD_SIZE + (x);
 
 	Tile print_tile;
 
+	clear_screen();
 	if(y > WINDOW_R && x > WINDOW_R){
 		for(int j = (y - WINDOW_R); j < (y + WINDOW_R); j++){
 			for (int k = (x - WINDOW_R); k < (x + WINDOW_R); k++) {
-				int out = j * WORLD_SIZE + k;
-				print_tile = world[out];
-				printf("%s%c", print_tile.color_code, print_tile.glyph);
+				if (j == y && k == x) {
+					printf("%s%c", "\e[1;31m", player->glyph);
+				}
+				else {
+					int out = j * WORLD_SIZE + k;
+					print_tile = world[out];
+					printf("%s%c", print_tile.color_code, print_tile.glyph);
+				
+				}
 						
 			}
 			printf("\e[0m\n");
@@ -214,6 +236,10 @@ void make_move(Command *cmd){
 	cmd->agent->y_pos += cmd->dy;
 }
 
+void clear_screen(void){
+	printf("\033[2J\033[1;1H");
+	fflush(stdout);
+}
 // Todo
 // Struct for a terrain tile
 // * needs fields: name, glyph, colorcode, description, x, y, 
