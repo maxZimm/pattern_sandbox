@@ -119,10 +119,6 @@ void populate_world(Tile *world){
 }
 
 void print_window(int x, int y, Tile *world, Agent *player){
-	// print a 20 x 20 grid of tiles from world
-	// int i;
-	//
-	// i = y * WORLD_SIZE + (x);
 
 	Tile print_tile;
 
