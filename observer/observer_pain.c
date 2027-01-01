@@ -6,6 +6,7 @@
 #define PLAYER_HW 30
 #define MOVE_DELTA 5
 #define JUMP_DELTA 0.55
+#define DAMAGE 10
 
 typedef struct Player {
 	//Rectangle rect;
@@ -25,7 +26,9 @@ struct input {
 	bool jumping;
 };
 
+// Global Vars
 Player player = {0};
+Rectangle platform = {((float) WIDTH / 4) - (((float)WIDTH / 4) / 2 ), HEIGHT - (2 * PLAYER_HW), WIDTH - ((float) WIDTH / 4), PLAYER_HW};
 
 void draw_screen(void);
 void update_game(void);
@@ -59,6 +62,7 @@ void draw_screen(void){
 
 	// Draw Player
 	DrawRectangle(player.pos_x, player.pos_y, PLAYER_HW, PLAYER_HW, BLUE);
+	DrawRectangle(platform.x, platform.y, platform.width, platform.height, GRAY);
 }
 
 void update_game(void){
@@ -75,8 +79,26 @@ void update_game(void){
 		player.is_grounded = false;
 		player.is_jumping = true;
 		player.velocity = -450.0;
+		player.pos_y -= 25;
 	}
-	if(player.is_jumping){
+
+	// Some way to check that we are on the platform
+	if(player.pos_y + PLAYER_HW < platform.y + PLAYER_HW &&
+	   player.pos_y + PLAYER_HW > platform.y - 1 &&
+	   player.pos_x + PLAYER_HW > platform.x &&
+	   player.pos_x < platform.x + platform.width ){
+		player.is_grounded = true;
+		player.is_jumping = false;
+
+		player.velocity = 0;
+		player.direction = 0;
+
+	}
+	else {
+		player.is_grounded = false;
+	}
+
+	if(player.is_jumping || !player.is_grounded){
 
 		float dt = GetFrameTime();	
 		player.velocity += dt * player.gravity;
@@ -88,15 +110,12 @@ void update_game(void){
 			player.pos_x += MOVE_DELTA * JUMP_DELTA;
 		}
 	}
-	if(player.pos_y >= HEIGHT * 0.5){
-		player.is_grounded = true;
-		player.is_jumping = false;
-
-		player.velocity = 0;
-		player.direction = 0;
-	}
-
 	
+	if(player.pos_y > HEIGHT){
+		player.hp -= DAMAGE;
+		player.pos_x =  WIDTH * 0.5;
+		player.pos_y =  HEIGHT * 0.5;
+	}
 }
 
 void init_player(void){
@@ -105,7 +124,7 @@ void init_player(void){
 	player.pos_y =  HEIGHT * 0.5;
 	player.velocity = 0;
 	player.gravity = 1000;
-	player.is_grounded = true;
+	player.is_grounded = false;
 	player.direction = 0;
 
 	player.hp = 100;
