@@ -4,14 +4,19 @@
 #define WIDTH 800
 #define HEIGHT 450
 #define PLAYER_HW 30
+#define MOVE_DELTA 5
+#define JUMP_DELTA 0.55
 
 typedef struct Player {
 	//Rectangle rect;
 	float pos_x;
 	float pos_y;
 	float velocity;
+	float gravity;
 	bool is_grounded;
+	bool is_jumping;
 	int hp;
+	int direction;
 } Player;
 
 struct input {
@@ -52,25 +57,57 @@ void draw_screen(void){
 
 	ClearBackground(BLACK);
 
+	// Draw Player
 	DrawRectangle(player.pos_x, player.pos_y, PLAYER_HW, PLAYER_HW, BLUE);
 }
 
 void update_game(void){
-	if(IsKeyDown(KEY_A)){
-		player.pos_x -= 10;
+	if(IsKeyDown(KEY_A) && !player.is_jumping){
+		player.direction = -1;
+		player.pos_x -= MOVE_DELTA;
 	}
-	if(IsKeyDown(KEY_D)){
-		player.pos_x += 10;
+	if(IsKeyDown(KEY_D) && !player.is_jumping){
+		player.direction = 1;
+		player.pos_x += MOVE_DELTA;
 	}
-	if(IsKeyPressed(KEY_SPACE)){
+	if(IsKeyPressed(KEY_SPACE) && player.is_grounded){
 
+		player.is_grounded = false;
+		player.is_jumping = true;
+		player.velocity = -450.0;
 	}
+	if(player.is_jumping){
+
+		float dt = GetFrameTime();	
+		player.velocity += dt * player.gravity;
+		player.pos_y += player.velocity * dt;
+		if(player.direction < 0){
+			player.pos_x -= MOVE_DELTA * JUMP_DELTA;
+		}
+		else if (player.direction > 0) {
+			player.pos_x += MOVE_DELTA * JUMP_DELTA;
+		}
+	}
+	if(player.pos_y >= HEIGHT * 0.5){
+		player.is_grounded = true;
+		player.is_jumping = false;
+
+		player.velocity = 0;
+		player.direction = 0;
+	}
+
+	
 }
 
 void init_player(void){
 
-	player.pos_x = (int) WIDTH * 0.5;
-	player.pos_y = (int) HEIGHT * 0.5;
+	player.pos_x =  WIDTH * 0.5;
+	player.pos_y =  HEIGHT * 0.5;
+	player.velocity = 0;
+	player.gravity = 1000;
+	player.is_grounded = true;
+	player.direction = 0;
+
 	player.hp = 100;
 }
 
